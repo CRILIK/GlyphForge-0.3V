@@ -31,6 +31,7 @@ const TEMPLATES=[
 ];
 for(const template of TEMPLATES)template.category=window.GlyphCharacters.has(template.mode)?(template.mode==='dancer'?'people':'animals'):'abstract';
 for(const rec of window.GlyphCatalog)TEMPLATES.push({id:'character-'+rec.id,title:rec.title,mode:rec.id,category:rec.category,description:categoryNames[rec.category]+' · движение частей и яркость по частотам',sensitivity:1.6,smoothing:.4,brightness:.9,tags:categoryNames[rec.category]+' персонаж музыка'});
+TEMPLATES.sort((a,b)=>Number(window.GlyphCharacters.has(b.mode))-Number(window.GlyphCharacters.has(a.mode)));
 if(!Array.isArray(state.musicProfiles))state.musicProfiles=[];
 const clean=p=>({
  id:String(p.id||('music-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))).slice(0,80),
@@ -54,17 +55,26 @@ function formFrom(p){current=clean(p);fillDesigns();$('music-title').value=curre
 function labels(){for(const [a,b] of [['sens','music-sens-value'],['smooth','music-smooth-value'],['bright','music-bright-value']])$(b).textContent=$('music-'+a).value+'%';}
 ['sens','smooth','bright'].forEach(s=>{$('music-'+s).addEventListener('input',()=>{labels();current=readForm();});});
 $('music-mode').onchange=()=>{current=readForm();if(animationHandle===null)render({bands:Array(8).fill(0),rms:0},0,0);};$('music-design').onchange=()=>{current=readForm();};
+let catalogPage=0;
+const pageSize=12;
+function gotoEditor(){$('music-editor').scrollIntoView({block:'start',behavior:'smooth'});}
 function showCatalog(){const query=$('music-search').value.trim().toLocaleLowerCase('ru'),category=$('music-category').value,items=[...(category!=='user'?TEMPLATES.map(p=>({...p,source:'builtin'})):[]),...(category!=='builtin'?state.musicProfiles.map(p=>({...p,source:'user'})):[])];
- const filtered=items.filter(p=>(!Object.hasOwn(categoryNames,category)||p.category===category)&&(p.title+' '+p.description+' '+p.tags+' '+MODES[p.mode]).toLocaleLowerCase('ru').includes(query));$('music-count').textContent=filtered.length+' эффектов';const host=$('music-presets');host.replaceChildren();
+ const filtered=items.filter(p=>(!Object.hasOwn(categoryNames,category)||p.category===category)&&(p.title+' '+p.description+' '+p.tags+' '+MODES[p.mode]).toLocaleLowerCase('ru').includes(query));$('music-count').textContent='Найдено: '+filtered.length;const host=$('music-presets');host.replaceChildren();
+ const pages=Math.max(1,Math.ceil(filtered.length/pageSize));catalogPage=Math.min(catalogPage,pages-1);
+ $('music-prev').disabled=catalogPage===0;$('music-next').disabled=catalogPage===pages-1;$('music-page').textContent=(catalogPage+1)+' / '+pages;
  if(!filtered.length){host.innerHTML='<div class="empty">Не найдено. Измени запрос или сохрани свой эффект.</div>';return;}
- for(const p of filtered){const c=document.createElement('div');c.className='design-card music-tile';c.innerHTML=`<div class="music-cover">${ICONS[p.mode]||'♪'}</div><strong>${escape(p.title)}</strong><small>${p.source==='user'?'Моя работа · ':'Шаблон · '}${escape(MODES[p.mode])}</small><span class="hint">${escape(p.description)}</span>`;
+ for(const p of filtered.slice(catalogPage*pageSize,(catalogPage+1)*pageSize)){const c=document.createElement('div');c.className='design-card music-tile';c.innerHTML=`<div class="music-cover">${ICONS[p.mode]||'♪'}</div><strong>${escape(p.title)}</strong><small>${p.source==='user'?'Моя работа · ':'Шаблон · '}${escape(MODES[p.mode])}</small><span class="hint">${escape(p.description)}</span>`;
  if(window.GlyphCharacters.has(p.mode)){const preview=document.createElement('canvas');preview.width=112;preview.height=112;preview.setAttribute('aria-label','Предпросмотр: '+p.title);c.querySelector('.music-cover').replaceChildren(preview);adapter.draw(preview,window.GlyphCharacters.render(p.mode,[.35,.2,.3,.2,.4,.3,.2,.2],.55,0,.4,1.3,1));}
- const actions=document.createElement('div');actions.className='music-actions';const choose=document.createElement('button');choose.className='primary';choose.textContent='Выбрать';choose.onclick=()=>formFrom(p);actions.appendChild(choose);
+ const actions=document.createElement('div');actions.className='music-actions';const choose=document.createElement('button');choose.className='primary';choose.textContent='Выбрать';choose.onclick=()=>{formFrom(p);gotoEditor();};actions.appendChild(choose);
  if(p.source==='user'){const remove=document.createElement('button');remove.className='outline';remove.textContent='Удалить';remove.onclick=()=>{if(!confirm('Удалить этот эффект из своей библиотеки?'))return;state.musicProfiles=state.musicProfiles.filter(o=>o.id!==p.id);adapter.persist();showCatalog()};actions.appendChild(remove);}
  c.appendChild(actions);host.appendChild(c);
  }
 }
-$('music-search').oninput=showCatalog;$('music-category').onchange=showCatalog;
+const resetCatalog=()=>{catalogPage=0;showCatalog();};
+$('music-search').oninput=resetCatalog;$('music-category').onchange=resetCatalog;
+$('music-prev').onclick=()=>{catalogPage=Math.max(0,catalogPage-1);showCatalog();$('music-presets').scrollIntoView({block:'start',behavior:'smooth'});};
+$('music-next').onclick=()=>{catalogPage++;showCatalog();$('music-presets').scrollIntoView({block:'start',behavior:'smooth'});};
+$('music-jump').onclick=gotoEditor;
 $('music-save').onclick=()=>{let p=readForm();p.id='music-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);state.musicProfiles.push(p);adapter.persist();showCatalog();adapter.notify('Музыкальный глиф сохранён в библиотеку');};
 $('music-export').onclick=()=>{const p=readForm();adapter.saveJson({kind:'glyphforge-music-profile',version:1,profile:p},p.title.replace(/[^a-zа-я0-9 -]/gi,'_')+'.gforgebeat');};
 $('music-import').onclick=()=>$('music-import-file').click();

@@ -43,3 +43,5 @@
 .preview-lock-status[hidden]{display:none}
 
 .music-cover canvas{width:96px;height:96px;max-width:100%;object-fit:contain}
+
+.music-pager{justify-content:center;align-items:center;margin:14px 0}.music-pager #music-page{font-size:13px;color:var(--muted,#aaa)}#music-jump{width:100%;margin-bottom:8px}#music-editor,#music-presets{scroll-margin-top:12px}

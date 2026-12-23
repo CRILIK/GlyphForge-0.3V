@@ -1,15 +1,17 @@
 # GlyphForge — подписанные обновления
 
-Пока используется debug APK из Actions, подпись может меняться на каждом runner. Однократно экспортируйте библиотеку, удалите debug APK (только после сохранения резервной копии) и установите подписанную версию из GitHub Releases. Далее не удаляйте приложение: используйте прежний ключ и увеличивайте versionCode.
+## Постоянная подпись
+Для первого подписанного стабильного релиза владелец на доверенном Windows-компьютере устанавливает GitHub CLI и JDK 17 (keytool на PATH), выполняет gh auth login, затем запускает Setup-Release-Signing.ps1 в PowerShell. Скрипт не заменяет существующие signing secrets, создаёт/использует закрытый PKCS12 в профиле владельца и помещает секреты в GitHub Actions. Пароль задаёт владелец. Не передавайте ключ, пароль и base64 файла в чат. Храните приватную резервную копию.
 
-На доверенном Windows-компьютере установите GitHub CLI и JDK 17 (keytool на PATH), выполните gh auth login, затем запустите Setup-Release-Signing.ps1 в PowerShell. Скрипт генерирует закрытый PKCS12 в профиле пользователя, передаёт ключ только в GitHub Actions Secrets и запускает релиз. Пароль задаёт владелец. Не отправляйте ключ, пароль или base64 файла в чат и не публикуйте их. Храните приватную резервную копию ключа и пароль.
+Названия секретов: GF_KEYSTORE_B64, GF_KEYSTORE_PASSWORD, GF_KEY_ALIAS, GF_KEY_PASSWORD. Не заменяйте прежний ключ другим.
 
-Workflow Publish signed GlyphForge release запускается вручную, при изменении app/build.gradle на main или теге vX.Y.Z. При отсутствии секретов автоматическая публикация пропускается, ручной запуск показывает ошибку. Если релиз уже существует, повторная публикация пропускается. GitHub Secrets: GF_KEYSTORE_B64, GF_KEYSTORE_PASSWORD, GF_KEY_ALIAS, GF_KEY_PASSWORD. Не заменяйте их другим ключом.
+## Публикация
+Workflow Publish signed GlyphForge release запускается вручную, при изменении app/build.gradle на main или теге vX.Y.Z. Требует успешные Browser QA и Android build/emulator для того же SHA. Если нет секретов:
+- при автоматическом запуске на main после зелёных тестов публикуется отдельно помеченный предварительный релиз исходников vX.Y.Z-source (без APK);
+- ручной запуск подписанного релиза или запуск по тегу завершается ошибкой.
+После установки постоянного ключа запустите workflow вручную на main. Стабильный релиз использует тег vX.Y.Z без суффикса; ранее опубликованный исходный preview не блокирует его. При существующем стабильном релизе workflow сравнивает сертификаты и проверяет увеличение versionCode. Несовпадение блокирует публикацию.
 
-Установите APK из Releases, не debug APK из Actions. При запуске приложение проверяет релиз. Нажмите «Скачать и установить»; если Android требует разрешения установки из этого источника, разрешите его и повторите нажатие. APK скачивается через HTTPS, проверяется имя пакета, более высокий versionCode и совпадение подписей. Затем системный установщик запрашивает подтверждение. При обновлении той же подписанной версии библиотека сохраняется.
+## Обновление на телефоне
+Приложение проверяет GitHub Releases и открывает официальный релиз во внешнем браузере. Само APK не скачивает и не устанавливает. Установку подтверждает Android. Debug APK из Actions подписывается отладочным ключом, который может отличаться между сборками. Перед миграцией от debug к постоянной подписи сделайте полную резервную копию .gforge и проверьте её. Не удаляйте установленное приложение без согласования миграции. Не обходите Play Protect. Подпись и тесты не являются независимой антивирусной проверкой.
 
-
-Security update: GlyphForge opens GitHub Releases in an external browser. It does not install APKs or request installation permission. Never bypass Play Protect. The same permanent signing key remains necessary for normal updates.
-
-
-Release gate: requires successful browser and Android emulator workflows for the exact same commit; when a previous release exists the workflow downloads its APK and compares SHA-256 signing certificate fingerprints and versionCode. A mismatch blocks release. Legacy .gforge library import preserves remapped rules in a disabled state.
+Артефакты CI: debug APK, инвентаризация его SHA-256, разрешений и сертификатов, результаты браузерной проверки и эмулятора. Физические 137 светодиодов, реальные источники звука и поведение Nothing OS проверяются отдельно на устройстве.

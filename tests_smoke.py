@@ -410,7 +410,11 @@ def test_complete_music_character_catalog(page):
     page.locator('.nav[data-tab="music"]').click()
     assert page.evaluate('GlyphCharacters.ids.length') == 100
     assert page.locator('#music-mode option').count() == 106
-    assert page.locator('.music-cover canvas').count() == 100
+    assert page.locator('.music-cover canvas').count() == 12
+    assert '108' in page.locator('#music-count').inner_text()
+    assert page.locator('#music-page').inner_text() == '1 / 9'
+    page.locator('#music-next').click()
+    assert page.locator('#music-page').inner_text() == '2 / 9'
     page.locator('#music-category').select_option('animals')
     page.locator('#music-search').fill('Лиса')
     assert page.locator('#music-presets .music-tile').count() == 1
