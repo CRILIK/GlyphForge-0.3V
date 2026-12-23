@@ -76,10 +76,11 @@ function render(levels,beat,elapsed){const p=readForm(),v=clamp(levels.rms*p.sen
  }
  adapter.draw(canvas,out);$('music-meter-fill').style.width=Math.round(v*100)+'%';
 }
-let prevTime=0;
+let prevTime=0,danceTime=0,tempo=0,intervals=[];
+function recordOnset(now){const d=now-lastOnset;if(d>1800){intervals=[];tempo=0;}else if(d>=300&&d<=1000){intervals.push(d);if(intervals.length>8)intervals.shift();if(intervals.length>=4){const a=[...intervals].sort((x,y)=>x-y),m=(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2;tempo=a.filter(v=>Math.abs(v-m)<=m*.2).length>=a.length*.75?60000/m:0;}}lastOnset=now;}
 async function initAudio(){if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio API недоступен');audioCtx=new C();analyser=audioCtx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.24;playerSource=audioCtx.createMediaElementSource($('music-audio-player'));playerSource.connect(analyser);analyser.connect(audioCtx.destination);freq=new Uint8Array(analyser.frequencyBinCount);timeSamples=new Uint8Array(analyser.fftSize);}
  await audioCtx.resume();}
-function animate(now){animationHandle=requestAnimationFrame(animate);if(now-lastDraw<60)return;lastDraw=now;
+function animate(now){animationHandle=requestAnimationFrame(animate);if(now-lastDraw<60)return;const dt=lastDraw?Math.min(150,now-lastDraw):0;lastDraw=now;
  const b=Array(8).fill(0);let energy=0, rms=0;const seconds=now/1000;
  if(!demo&&analyser){analyser.getByteFrequencyData(freq);analyser.getByteTimeDomainData(timeSamples);for(const x of timeSamples){const v=(x-128)/128;rms+=v*v;}rms=clamp(Math.sqrt(rms/timeSamples.length)*3,0,1);
   for(let i=1;i<freq.length;i++){const hz=i*audioCtx.sampleRate/analyser.fftSize,edges=[20,60,250,500,2000,4000,8000,12000,22050];const band=edges.findIndex((v,j)=>j<8&&hz>=v&&hz<edges[j+1]);if(band>=0)b[band]=Math.max(b[band],freq[i]/255);}
@@ -87,10 +88,10 @@ function animate(now){animationHandle=requestAnimationFrame(animate);if(now-last
   for(let i=0;i<8;i++)b[i]=clamp(rms*(.6+.4*Math.sin(seconds*2+i*.85)),0,1);
  }else return;
  const p=readForm();for(let i=0;i<8;i++)smoothed[i]=smoothed[i]*p.smoothing+b[i]*(1-p.smoothing);
- let flux=0;for(let i=0;i<8;i++){flux+=Math.max(0,b[i]-previousBands[i]);previousBands[i]=b[i];}flux/=8;lastBeat*=.72;if(rhythmReady){const threshold=Math.max(.035,fluxBaseline*2.2);fluxBaseline=.94*fluxBaseline+.06*flux;if(flux>threshold&&now-lastOnset>=180){lastOnset=now;lastBeat=Math.max(lastBeat,Math.min(1,.6+flux*2));}}else rhythmReady=true;
- const l={rms,bands:smoothed};render(l,lastBeat,seconds);
+ let flux=0;for(let i=0;i<8;i++){flux+=Math.max(0,b[i]-previousBands[i]);previousBands[i]=b[i];}flux/=8;lastBeat*=.72;if(rhythmReady){const threshold=Math.max(.035,fluxBaseline*2.2);fluxBaseline=.94*fluxBaseline+.06*flux;if(flux>threshold&&now-lastOnset>=180){recordOnset(now);lastBeat=Math.max(lastBeat,Math.min(1,.6+flux*2));}}else rhythmReady=true;
+ const l={rms,bands:smoothed};danceTime+=dt/1000*(tempo>0?tempo/120:1);render(l,lastBeat,danceTime);
 }
-function resetRhythm(){previousBands.fill(0);smoothed.fill(0);fluxBaseline=.025;lastOnset=-Infinity;rhythmReady=false;lastBeat=0;}
+function resetRhythm(){previousBands.fill(0);smoothed.fill(0);fluxBaseline=.025;lastOnset=-Infinity;rhythmReady=false;lastBeat=0;danceTime=0;tempo=0;intervals=[];lastDraw=0;}
 function stopPreview(){resetRhythm();if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;$('music-audio-player').pause();$('music-preview-state').textContent='ОЖИДАНИЕ';$('music-meter-fill').style.width='0%';}
 $('music-audio-file').onchange=e=>{const f=e.target.files?.[0];if(!f)return;stopPreview();if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(f);$('music-audio-player').src=audioURL;adapter.notify('Загружено: '+f.name+' — данные остаются на устройстве');};
 $('music-audio-player').onplay=async()=>{if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;resetRhythm();try{await initAudio();$('music-preview-state').textContent='АУДИО LIVE';animate(performance.now());}catch(e){adapter.notify('Аудиопредпросмотр: '+e.message)}};

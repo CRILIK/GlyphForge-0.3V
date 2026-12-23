@@ -33,7 +33,7 @@ def page(browser, app_url):
     errors=[]
     pg.on('pageerror',lambda e:errors.append(str(e)))
     pg.goto(app_url,wait_until='load')
-    pg.wait_for_function('typeof GlyphForgeTest !== "undefined"')
+    pg.wait_for_function('() => typeof GlyphForgeTest !== "undefined"')
     yield pg
     assert not errors, errors
     pg.close()
@@ -156,7 +156,7 @@ def test_music_save_search_import(page):
     assert page.locator('#music-presets').inner_text().count('Мой бас тест')>=1
     example={'kind':'glyphforge-music-profile','version':1,'profile':{'title':'Импортированный бит','mode':'wave','sensitivity':2.2}}
     page.locator('#music-import-file').set_input_files({'name':'new.gforgebeat','mimeType':'application/json','buffer':json.dumps(example).encode()})
-    page.wait_for_function('GlyphForgeTest.getState().musicProfiles.length === 2',timeout=7000)
+    page.wait_for_function('() => GlyphForgeTest.getState().musicProfiles.length === 2',timeout=7000)
     assert len(page.evaluate('GlyphForgeTest.getState().musicProfiles'))==2
 
 
