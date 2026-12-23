@@ -3,9 +3,13 @@
 const $=id=>document.getElementById(id), adapter=window.GlyphMusicAdapter;
 if(!adapter)return;
 const state=adapter.getState(),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),MASK=Array.from({length:169},(_,i)=>{const x=i%13-6,y=Math.floor(i/13)-6;return x*x+y*y<=41;});
-const MODES={bars:'Эквалайзер',ring:'Круговой удар',wave:'Волна',spark:'Искры',orbit:'Орбита',art:'Свой глиф'};
+const MODES={cat:'Танцующий кот',duck:'Танцующая утка',snake:'Змея',chameleon:'Хамелеон',bars:'Эквалайзер',ring:'Круговой удар',wave:'Волна',spark:'Искры',orbit:'Орбита',art:'Свой глиф'};
 const ICONS={bars:'▥',ring:'◎',wave:'〰',spark:'✦',orbit:'◉',art:'▦'};
 const TEMPLATES=[
+{id:'character-cat',title:'Танцующий кот',mode:'cat',description:'Контур, независимые движения и яркость по частотам',sensitivity:1.6,smoothing:.4,brightness:.9,tags:'животные персонажи мелодия'},
+{id:'character-duck',title:'Танцующая утка',mode:'duck',description:'Контур, независимые движения и яркость по частотам',sensitivity:1.6,smoothing:.4,brightness:.9,tags:'животные персонажи мелодия'},
+{id:'character-snake',title:'Змея',mode:'snake',description:'Контур, независимые движения и яркость по частотам',sensitivity:1.6,smoothing:.4,brightness:.9,tags:'животные персонажи мелодия'},
+{id:'character-chameleon',title:'Хамелеон',mode:'chameleon',description:'Контур, независимые движения и яркость по частотам',sensitivity:1.6,smoothing:.4,brightness:.9,tags:'животные персонажи мелодия'},
  {id:'beat-bars',title:'Bass Bars',mode:'bars',description:'Столбцы реагируют на спектр',sensitivity:1.6,smoothing:.55,brightness:.95,tags:'эквалайзер бас частоты динамика'},
  {id:'beat-night',title:'Night Bass',mode:'bars',description:'Плавный эквалайзер на низкой яркости',sensitivity:2.2,smoothing:.82,brightness:.50,tags:'ночь плавный бас'},
  {id:'beat-pulse',title:'Bass Pulse',mode:'ring',description:'Кольцо увеличивается на удар',sensitivity:2.0,smoothing:.30,brightness:1,tags:'круг удар бас'},
@@ -57,6 +61,7 @@ $('music-community-playground').onclick=()=>adapter.openCommunity('https://playg
 $('music-open-library').onclick=()=>adapter.goto('library');
 const canvas=$('music-preview'),g=canvas.getContext('2d');
 function render(levels,beat,elapsed){const p=readForm(),v=clamp(levels.rms*p.sensitivity,0,1),bass=clamp((levels.bands[0]+levels.bands[1])*.55*p.sensitivity,0,1),out=Array(169).fill(0);
+ if(window.GlyphCharacters.art[p.mode]){adapter.draw(canvas,window.GlyphCharacters.render(p.mode,levels.bands,levels.rms,beat,elapsed,p.sensitivity,p.brightness));$('music-meter-fill').style.width=Math.round(v*100)+'%';return;}
  const d=getDesign(),frames=d?.frames||[],art=frames.length?frames[Math.floor((elapsed*1.3+beat*4)%frames.length)].pixels:null;
  for(let y=0;y<13;y++)for(let x=0;x<13;x++){
  const i=y*13+x;if(!MASK[i])continue;

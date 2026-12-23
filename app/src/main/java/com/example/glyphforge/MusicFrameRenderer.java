@@ -52,6 +52,7 @@ public final class MusicFrameRenderer {
         return out;
     }
     public static int[] render(String mode,Levels levels,int[] artwork,float time,float sensitivity,float brightness,float beat){
+        int[] character=MusicCharacters.render(mode,levels.bands,levels.rms,beat,time,sensitivity,brightness);if(character!=null)return character;
         int[] p=new int[169];
         float vol=clamp(levels.rms*sensitivity,0,1), bass=clamp((levels.bands[0]+levels.bands[1])*0.55f*sensitivity,0,1);
         float onset=clamp(beat,0,1);

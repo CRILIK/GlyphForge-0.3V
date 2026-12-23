@@ -68,7 +68,7 @@ public final class MusicVisualizerService extends Service {
                 .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE))
                 .build();
             if(android.os.Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION_ID,n,type);else startForeground(NOTIFICATION_ID,n);
-            running=true;started=SystemClock.elapsedRealtime();lastSent=0;lastAudible=started;blankShown=false;
+            java.util.Arrays.fill(smoothed,0);smoothedRms=0;lastBeat=0;averageBass=.06f;running=true;started=SystemClock.elapsedRealtime();lastSent=0;lastAudible=started;blankShown=false;
             if("capture".equals(source)){
                 Intent data;
                 if(android.os.Build.VERSION.SDK_INT>=33)data=intent.getParcelableExtra(EXTRA_PROJECTION_DATA,Intent.class);
