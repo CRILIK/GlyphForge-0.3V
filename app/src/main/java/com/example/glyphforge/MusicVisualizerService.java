@@ -32,6 +32,7 @@ public final class MusicVisualizerService extends Service {
     private JSONObject profile;
     private String source="mix";
     private float[] smoothed=new float[8];
+    private final MusicRhythm rhythm=new MusicRhythm();
     private float averageBass=.06f,lastBeat,smoothedRms;
     private long started, lastSent, lastAudible;
     private boolean blankShown;
@@ -68,7 +69,7 @@ public final class MusicVisualizerService extends Service {
                 .setContentIntent(PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE))
                 .build();
             if(android.os.Build.VERSION.SDK_INT>=29)startForeground(NOTIFICATION_ID,n,type);else startForeground(NOTIFICATION_ID,n);
-            java.util.Arrays.fill(smoothed,0);smoothedRms=0;lastBeat=0;averageBass=.06f;running=true;started=SystemClock.elapsedRealtime();lastSent=0;lastAudible=started;blankShown=false;
+            rhythm.reset();java.util.Arrays.fill(smoothed,0);smoothedRms=0;lastBeat=0;averageBass=.06f;running=true;started=SystemClock.elapsedRealtime();lastSent=0;lastAudible=started;blankShown=false;
             if("capture".equals(source)){
                 Intent data;
                 if(android.os.Build.VERSION.SDK_INT>=33)data=intent.getParcelableExtra(EXTRA_PROJECTION_DATA,Intent.class);
@@ -122,10 +123,9 @@ public final class MusicVisualizerService extends Service {
             if(!blankShown){GlyphPlayer.get(this).playLiveFrame(new int[169]);blankShown=true;}
             return;
         }
-        float bass=(smoothed[0]+smoothed[1])*.5f, delta=bass-averageBass;
-        averageBass=averageBass*.94f+bass*.06f;
+        
         lastBeat=lastBeat*.72f;
-        if(delta>.065f && bass>.11f)lastBeat=.95f;
+        lastBeat=Math.max(lastBeat,rhythm.update(next.bands,now));
         String mode=profile.optString("mode","bars");
         int[] art="art".equals(mode)?MusicFrameRenderer.artworkFromState(Store.read(this),profile.optString("designId",""),
                 (int)((now-started)/780+lastBeat*3)):null;
