@@ -31,7 +31,7 @@ const clean=p=>({
  brightness:clamp(Number(p.brightness)||.95,.1,1),
  tags:String(p.tags||'').slice(0,150)
 });
-let current=clean(TEMPLATES[0]),audioCtx=null,analyser=null,freq=null,timeSamples=null,playerSource=null,audioURL=null,animationHandle=null,lastDraw=0,demo=false,smoothed=Array(8).fill(0),avgBass=.05,lastBeat=0,artIndex=0;
+let current=clean(TEMPLATES[0]),audioCtx=null,analyser=null,freq=null,timeSamples=null,playerSource=null,audioURL=null,animationHandle=null,lastDraw=0,demo=false,smoothed=Array(8).fill(0),previousBands=Array(8).fill(0),fluxBaseline=.025,lastOnset=-Infinity,rhythmReady=false,lastBeat=0,artIndex=0;
 const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ms=()=>performance.now()/1000;
 function getDesign(){return state.designs.find(d=>d.id===current.designId)||state.designs[0]||null}
@@ -77,22 +77,23 @@ function render(levels,beat,elapsed){const p=readForm(),v=clamp(levels.rms*p.sen
  adapter.draw(canvas,out);$('music-meter-fill').style.width=Math.round(v*100)+'%';
 }
 let prevTime=0;
-async function initAudio(){if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio API недоступен');audioCtx=new C();analyser=audioCtx.createAnalyser();analyser.fftSize=1024;analyser.smoothingTimeConstant=.24;playerSource=audioCtx.createMediaElementSource($('music-audio-player'));playerSource.connect(analyser);analyser.connect(audioCtx.destination);freq=new Uint8Array(analyser.frequencyBinCount);timeSamples=new Uint8Array(analyser.fftSize);}
+async function initAudio(){if(!audioCtx){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio API недоступен');audioCtx=new C();analyser=audioCtx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.24;playerSource=audioCtx.createMediaElementSource($('music-audio-player'));playerSource.connect(analyser);analyser.connect(audioCtx.destination);freq=new Uint8Array(analyser.frequencyBinCount);timeSamples=new Uint8Array(analyser.fftSize);}
  await audioCtx.resume();}
 function animate(now){animationHandle=requestAnimationFrame(animate);if(now-lastDraw<60)return;lastDraw=now;
  const b=Array(8).fill(0);let energy=0, rms=0;const seconds=now/1000;
  if(!demo&&analyser){analyser.getByteFrequencyData(freq);analyser.getByteTimeDomainData(timeSamples);for(const x of timeSamples){const v=(x-128)/128;rms+=v*v;}rms=clamp(Math.sqrt(rms/timeSamples.length)*3,0,1);
-  for(let i=1;i<freq.length;i++){const band=Math.min(7,Math.floor(Math.log1p(i)/Math.log1p(freq.length-1)*8));b[band]=Math.max(b[band],freq[i]/255);}
+  for(let i=1;i<freq.length;i++){const hz=i*audioCtx.sampleRate/analyser.fftSize,edges=[20,60,250,500,2000,4000,8000,12000,22050];const band=edges.findIndex((v,j)=>j<8&&hz>=v&&hz<edges[j+1]);if(band>=0)b[band]=Math.max(b[band],freq[i]/255);}
  }else if(demo){rms=clamp(.28+.32*Math.pow(Math.max(0,Math.sin(seconds*8)),4)+.16*Math.sin(seconds*3),0,1);
   for(let i=0;i<8;i++)b[i]=clamp(rms*(.6+.4*Math.sin(seconds*2+i*.85)),0,1);
  }else return;
  const p=readForm();for(let i=0;i<8;i++)smoothed[i]=smoothed[i]*p.smoothing+b[i]*(1-p.smoothing);
- const bass=(smoothed[0]+smoothed[1])*.5,delta=bass-avgBass;avgBass=.94*avgBass+.06*bass;lastBeat*=.72;if(delta>.065&&bass>.11)lastBeat=.95;
+ let flux=0;for(let i=0;i<8;i++){flux+=Math.max(0,b[i]-previousBands[i]);previousBands[i]=b[i];}flux/=8;lastBeat*=.72;if(rhythmReady){const threshold=Math.max(.035,fluxBaseline*2.2);fluxBaseline=.94*fluxBaseline+.06*flux;if(flux>threshold&&now-lastOnset>=180){lastOnset=now;lastBeat=Math.max(lastBeat,Math.min(1,.6+flux*2));}}else rhythmReady=true;
  const l={rms,bands:smoothed};render(l,lastBeat,seconds);
 }
-function stopPreview(){if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;$('music-audio-player').pause();$('music-preview-state').textContent='ОЖИДАНИЕ';$('music-meter-fill').style.width='0%';}
+function resetRhythm(){previousBands.fill(0);smoothed.fill(0);fluxBaseline=.025;lastOnset=-Infinity;rhythmReady=false;lastBeat=0;}
+function stopPreview(){resetRhythm();if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;$('music-audio-player').pause();$('music-preview-state').textContent='ОЖИДАНИЕ';$('music-meter-fill').style.width='0%';}
 $('music-audio-file').onchange=e=>{const f=e.target.files?.[0];if(!f)return;stopPreview();if(audioURL)URL.revokeObjectURL(audioURL);audioURL=URL.createObjectURL(f);$('music-audio-player').src=audioURL;adapter.notify('Загружено: '+f.name+' — данные остаются на устройстве');};
-$('music-audio-player').onplay=async()=>{if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;try{await initAudio();$('music-preview-state').textContent='АУДИО LIVE';animate(performance.now());}catch(e){adapter.notify('Аудиопредпросмотр: '+e.message)}};
+$('music-audio-player').onplay=async()=>{if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;demo=false;resetRhythm();try{await initAudio();$('music-preview-state').textContent='АУДИО LIVE';animate(performance.now());}catch(e){adapter.notify('Аудиопредпросмотр: '+e.message)}};
 $('music-audio-player').onpause=()=>{if(!demo){if(animationHandle!==null)cancelAnimationFrame(animationHandle);animationHandle=null;$('music-preview-state').textContent='ПАУЗА';}};
 $('music-audio-player').onended=()=>stopPreview();
 $('music-demo').onclick=()=>{stopPreview();demo=true;$('music-preview-state').textContent='ДЕМО · СИНТЕТИЧЕСКИЙ РИТМ';animate(performance.now());};
