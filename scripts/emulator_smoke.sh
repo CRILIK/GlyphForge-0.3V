@@ -70,7 +70,7 @@ PY
       continue
     fi
     if [[ "$needle" == "Назад" ]]; then
-      echo "Back button is not visible"; return 1
+      sleep 2; (( attempt += 1 )); continue
     fi
     adb shell input swipe 510 1650 510 610 400
     sleep 1

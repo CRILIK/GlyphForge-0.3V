@@ -42,7 +42,7 @@ public final class MusicVisualizerService extends Service {
         try{
             byte[] fft=new byte[visualizer.getCaptureSize()];
             int status=visualizer.getFft(fft);
-            if(status==Visualizer.SUCCESS)dispatch(MusicFrameRenderer.analyzeFft(fft));
+            if(status==Visualizer.SUCCESS)dispatch(MusicFrameRenderer.analyzeFft(fft,visualizer.getSamplingRate()/1000));
         }catch(Exception e){updateStatus("Ошибка Visualizer: "+e.getMessage());stopSelf();return;}
         handler.postDelayed(this,70);
     }};

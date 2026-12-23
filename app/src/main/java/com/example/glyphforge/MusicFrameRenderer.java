@@ -15,41 +15,31 @@ public final class MusicFrameRenderer {
         public final float[] bands=new float[8];
         public float rms,beat;
     }
-    /** FFT spectrum in Android Visualizer's packed format. */
-    public static Levels analyzeFft(byte[] fft) {
-        Levels out=new Levels();
-        if(fft==null||fft.length<16)return out;
-        int bins=fft.length/2, count=0;double sum=0;
-        for(int k=1;k<bins;k++) {
-            int re=fft[2*k],im=fft[2*k+1];
-            float mag=(float)Math.hypot(re,im)/175f;
-            int band=Math.min(7,(int)(Math.log1p(k)/Math.log1p(bins-1)*8));
-            out.bands[band]=Math.max(out.bands[band],clamp(mag,0,1));
-            sum+=mag;count++;
+    // Shared frequency boundaries in Hz for both capture paths.
+    private static final double[] EDGES={20,60,250,500,2000,4000,8000,12000,22050};
+    private static int band(double hz){for(int i=0;i<8;i++)if(hz>=EDGES[i]&&hz<EDGES[i+1])return i;return -1;}
+    public static Levels analyzeFft(byte[] fft){return analyzeFft(fft,44100);}
+    public static Levels analyzeFft(byte[] fft,int sampleRate){
+        Levels out=new Levels();if(fft==null||fft.length<16||sampleRate<=0)return out;
+        double energy=0;
+        for(int k=1;k<fft.length/2;k++){
+            float mag=(float)Math.hypot(fft[2*k],fft[2*k+1])/175f;
+            int b=band((double)k*sampleRate/fft.length);
+            if(b>=0)out.bands[b]=Math.max(out.bands[b],clamp(mag,0,1));
+            energy+=mag*mag;
         }
-        out.rms=clamp((float)(sum/Math.max(1,count))*2.2f,0,1);
-        return out;
+        out.rms=clamp((float)Math.sqrt(energy)*.65f,0,1);return out;
     }
-    /** PCM 16-bit little-endian mono: DFT of 512 samples, ~12 fps, no binary libraries. */
     public static Levels analyzePcm(short[] pcm,int count,int sampleRate){
-        Levels out=new Levels();if(pcm==null||count<256)return out;
-        int n=Math.min(2048,Integer.highestOneBit(count));int start=count-n;
-        double rms=0;for(int i=0;i<n;i++){double v=pcm[start+i]/32768d;rms+=v*v;}
-        out.rms=clamp((float)(Math.sqrt(rms/n)*3.0),0,1);
-        for(int b=0;b<8;b++){
-            // Logarithmically spaced bands, avoid frequencies below 30Hz.
-            double f0=40*Math.pow(160, b/8.0),f1=40*Math.pow(160,(b+1)/8.0);
-            int begin=Math.max(1,(int)Math.round(f0*n/sampleRate));
-            int end=Math.min(n/2-1,Math.max(begin,(int)Math.round(f1*n/sampleRate)));
-            float peak=0;for(int k=begin;k<=end;k+=Math.max(1,(end-begin)/4)){
-                double re=0,im=0;
-                for(int i=0;i<n;i++){double w=(.5-.5*Math.cos(2*Math.PI*i/(n-1)))*pcm[start+i]/32768.0;
-                    double phase=2*Math.PI*k*i/n;re+=w*Math.cos(phase);im+=w*Math.sin(phase);}
-                peak=Math.max(peak,clamp((float)(Math.hypot(re,im)*8/n),0,1));
-            }
-            out.bands[b]=peak;
-        }
-        return out;
+        Levels out=new Levels();if(pcm==null||count<256||count>pcm.length||sampleRate<=0)return out;
+        int n=Math.min(2048,Integer.highestOneBit(count)),start=count-n;
+        double[] re=new double[n],im=new double[n];double energy=0;
+        for(int i=0;i<n;i++){double v=pcm[start+i]/32768d;energy+=v*v;re[i]=v*(.5-.5*Math.cos(2*Math.PI*i/(n-1)));}
+        for(int i=1,k=0;i<n;i++){int bit=n>>1;while((k&bit)!=0){k^=bit;bit>>=1;}k^=bit;if(i<k){double tmp=re[i];re[i]=re[k];re[k]=tmp;}}
+        for(int len=2;len<=n;len*=2){double a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);
+            for(int i=0;i<n;i+=len){double r=1,q=0;for(int k=0;k<len/2;k++){int u=i+k,v=u+len/2;double tr=r*re[v]-q*im[v],ti=r*im[v]+q*re[v];re[v]=re[u]-tr;im[v]=im[u]-ti;re[u]+=tr;im[u]+=ti;double nr=r*wr-q*wi;q=r*wi+q*wr;r=nr;}}}
+        for(int k=1;k<n/2;k++){int b=band((double)k*sampleRate/n);if(b>=0)out.bands[b]=Math.max(out.bands[b],clamp((float)(Math.hypot(re[k],im[k])*8/n),0,1));}
+        out.rms=clamp((float)Math.sqrt(energy/n)*3,0,1);return out;
     }
     public static int[] render(String mode,Levels levels,int[] artwork,float time,float sensitivity,float brightness,float beat){
         int[] character=MusicCharacters.render(mode,levels.bands,levels.rms,beat,time,sensitivity,brightness);if(character!=null)return character;

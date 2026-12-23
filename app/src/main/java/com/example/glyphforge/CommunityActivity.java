@@ -43,7 +43,7 @@ public final class CommunityActivity extends Activity {
             return insets;
         });
         LinearLayout header=new LinearLayout(this);header.setPadding(dp(8),dp(12),dp(8),dp(10));header.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        Button back=new Button(this);back.setText("‹ Назад");back.setMinHeight(dp(48));back.setOnClickListener(v->finish());header.addView(back);
+        Button back=new Button(this);back.setText("‹ Назад");back.setContentDescription("Назад");back.setMinHeight(dp(48));back.setOnClickListener(v->finish());header.addView(back);
         TextView title=new TextView(this);title.setText("  Сообщество");title.setTextColor(Color.WHITE);title.setTextSize(14);
         header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
         Button external=new Button(this);external.setText("↗");external.setContentDescription("Открыть сайт во внешнем браузере");external.setMinHeight(dp(48));
