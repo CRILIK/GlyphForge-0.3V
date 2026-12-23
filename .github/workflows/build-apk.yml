@@ -29,6 +29,15 @@ jobs:
           node --check app/src/main/assets/format.js
           node --check app/src/main/assets/diagnostics.js
           node --check app/src/main/assets/diagnostic-media.js
+      - name: Verify generated catalog and Java/JS LED parity
+        run: |
+          python3 scripts/generate_character_catalog.py --check
+          node --check app/src/main/assets/character-catalog.js
+          node --check app/src/main/assets/characters.js
+          java tests/CompileCore.java /tmp/glyphforge-core
+          java -cp /tmp/glyphforge-core com.example.glyphforge.RhythmTest
+          set -o pipefail
+          java -cp /tmp/glyphforge-core com.example.glyphforge.CatDump | node tests/cat_parity.js
       - name: Install Android SDK platform
         shell: bash
         run: |

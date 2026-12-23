@@ -41,3 +41,5 @@
 #grid.preview-locked{cursor:default;touch-action:pan-y}
 .preview-lock-status{padding:10px 14px;background:#27221c;color:#f5d6a6;font-size:12px;line-height:1.45;border-top:1px solid #493d30}
 .preview-lock-status[hidden]{display:none}
+
+.music-cover canvas{width:96px;height:96px;max-width:100%;object-fit:contain}

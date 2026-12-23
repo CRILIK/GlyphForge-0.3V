@@ -29,6 +29,7 @@ public final class MusicVisualizerService extends Service {
     private MediaProjection projection;
     private AudioRecord recorder;
     private Thread recordingThread;
+    private volatile long generation;
     private JSONObject profile;
     private String source="mix";
     private float[] smoothed=new float[8];
@@ -92,8 +93,9 @@ public final class MusicVisualizerService extends Service {
     private void createChannel(){NotificationManager nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Музыкальные глифы",NotificationManager.IMPORTANCE_LOW));}
     private void startCapture(Intent data,int code){
         MediaProjectionManager mgr=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        final long session=generation;
         projection=mgr.getMediaProjection(code,data);
-        projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){updateStatus("Разрешение на захват звука отозвано");stopSelf();}},handler);
+        projection.registerCallback(new MediaProjection.Callback(){@Override public void onStop(){if(session!=generation)return;updateStatus("Разрешение на захват звука отозвано");stopSelf();}},handler);
         AudioPlaybackCaptureConfiguration config=new AudioPlaybackCaptureConfiguration.Builder(projection)
                 .addMatchingUsage(AudioAttributes.USAGE_MEDIA).addMatchingUsage(AudioAttributes.USAGE_GAME).build();
         int rate=44100,buffer=Math.max(4096,AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT));
@@ -101,11 +103,12 @@ public final class MusicVisualizerService extends Service {
         recorder=new AudioRecord.Builder().setAudioPlaybackCaptureConfig(config).setAudioFormat(fmt).setBufferSizeInBytes(buffer*2).build();
         if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("AudioRecord недоступен");
         recorder.startRecording();
+        final AudioRecord localRecorder=recorder;
         recordingThread=new Thread(()->{
             short[] block=new short[2048];
-            while(running&&recorder!=null){
-                int count;try{count=recorder.read(block,0,block.length,AudioRecord.READ_BLOCKING);}catch(Exception e){break;}
-                if(count>=512){MusicFrameRenderer.Levels l=MusicFrameRenderer.analyzePcm(block,count,rate);handler.post(()->dispatch(l));}
+            while(running&&session==generation){
+                int count;try{count=localRecorder.read(block,0,block.length,AudioRecord.READ_BLOCKING);}catch(Exception e){break;}
+                if(count>=512){MusicFrameRenderer.Levels l=MusicFrameRenderer.analyzePcm(block,count,rate);handler.post(()->{if(session==generation)dispatch(l);});}
             }
         },"GlyphForge-AudioCapture");recordingThread.setDaemon(true);recordingThread.start();
     }
@@ -139,7 +142,7 @@ public final class MusicVisualizerService extends Service {
         Log.i(TAG,msg);
     }
     private void stopCapture(){
-        running=false;
+        generation++;running=false;
         if(handler!=null)handler.removeCallbacks(sample);
         if(visualizer!=null){try{visualizer.setEnabled(false);}catch(Exception ignored){}try{visualizer.release();}catch(Exception ignored){}visualizer=null;}
         if(recorder!=null){try{recorder.stop();}catch(Exception ignored){}try{recorder.release();}catch(Exception ignored){}recorder=null;}

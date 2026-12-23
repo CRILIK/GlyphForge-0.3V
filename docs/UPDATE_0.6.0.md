@@ -1,0 +1,9 @@
+# GlyphForge 0.6.0 — Music Edition
+Android versionCode 11; existing applicationId and persistence schema unchanged.
+- 100 unique music-reactive LED drawings, including ten part-based figures (cat, duck, snake, chameleon, dancer, owl, frog, rabbit, fish, crab) and 90 compact original 7×7 source drawings rasterized onto the real 13×13 matrix. The latter use category-specific positional/brightness reactions, not individually authored full pose sequences. 8 existing abstract/custom profiles remain.
+- Four category filters, search, real LED previews, save/import/export with unchanged .gforgebeat IDs. Browser cat uses the correct pose renderer.
+- Per-LED grayscale, distinct reactions to low/mid/high frequency groups, attack accents, idle pose and blank after sustained silence in active playback. Frequency energy is not isolated vocals or instrument identification.
+- Stale BPM expiry, fixed phase jumps from changing the tail frequency, stale capture callbacks ignored on restart.
+- Shared authored catalog generated into Java/JS. Tests verify all 100 resting silhouettes differ, move, use multiple brightness levels and respect the 137 LED mask, plus 10,000 random frames with parity tolerance of 1/255, high-frequency rhythmic attacks and BPM expiry.
+- Release gated by the same commit's browser QA and Android debug build/emulator; persistent key and certificate continuity required for signed APK. If no signing secrets are configured on main push, a source-only **prerelease** is published after successful QA, with a different tag (v0.6.0-source). It contains no APK and is not an update. Once signing is configured, manually run the signed-release workflow on main.
+- Actual Nothing OS LED output, real playback capture, artistically reviewing every image in hand, battery and Play Protect verdict still need device tests. An APK build or emulator pass does not establish physical functionality.

@@ -9,7 +9,7 @@ public final class MusicFrameRenderer {
     private MusicFrameRenderer() {}
     public static final int SIZE = 13;
     public static final int LEDS = 137;
-    public static boolean active(int x, int y) { int a=x-6,b=y-6;return x>=0&&x<13&&y>=0&&y<13&&a*a+b*b<=41; }
+    public static boolean active(int x, int y) { return GlyphMatrixGeometry.active(x,y); }
     public static float clamp(float x,float lo,float hi){return Math.max(lo,Math.min(hi,x));}
     public static final class Levels {
         public final float[] bands=new float[8];

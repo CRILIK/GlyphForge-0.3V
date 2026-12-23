@@ -1,6 +1,7 @@
 """GlyphForge app browser smoke and regression tests. Run: pytest -q tests_smoke.py."""
 from pathlib import Path
 import re
+import os
 import json
 import shutil
 import threading
@@ -13,10 +14,14 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / 'app/src/main/assets'
 SCRIPTS = ('format.js','kitten-sample.js','gif.js','gifexport.js','app.js','music.js','diagnostics.js')
 
-@pytest.fixture(scope='session')
+@pytest.fixture(scope=lambda fixture_name,config: 'function' if os.environ.get('GLYPHFORGE_CHROMIUM') else 'session')
 def browser():
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=True, executable_path=shutil.which('chromium'), args=['--no-sandbox'])
+        override=os.environ.get('GLYPHFORGE_CHROMIUM')
+        executable=override or shutil.which('google-chrome') or shutil.which('chromium')
+        args=['--no-sandbox']
+        if override: args+=['--disable-gpu','--no-zygote','--single-process']
+        b = p.chromium.launch(headless=True, executable_path=executable, args=args)
         yield b
         b.close()
 
@@ -40,7 +45,7 @@ def page(browser, app_url):
 
 
 def test_loaded_and_matrix(page):
-    assert page.title().startswith('GlyphForge 0.5')
+    assert page.title().startswith('GlyphForge 0.6')
     assert page.evaluate('GlyphForgeTest.maskCount()')==137
     assert len(page.evaluate('GlyphForgeTest.getState().designs'))>=3
     assert page.locator('#device-status').inner_text().startswith('Браузер')
@@ -400,3 +405,31 @@ def test_legacy_library_restore_preserves_disabled_rules(page):
     assert state['rules'][0]['enabled'] is False
     assert state['rules'][0]['target']=='s:'+state['scenes'][0]['id']
     assert state['scenes'][0]['steps'][0]['assetId'] != design['id']
+
+def test_complete_music_character_catalog(page):
+    page.locator('.nav[data-tab="music"]').click()
+    assert page.evaluate('GlyphCharacters.ids.length') == 100
+    assert page.locator('#music-mode option').count() == 106
+    assert page.locator('.music-cover canvas').count() == 100
+    page.locator('#music-category').select_option('animals')
+    page.locator('#music-search').fill('Лиса')
+    assert page.locator('#music-presets .music-tile').count() == 1
+    page.locator('#music-presets button').click()
+    assert page.locator('#music-mode').input_value() == 'fox'
+    page.locator('#music-save').click()
+    assert page.evaluate('GlyphForgeTest.getState().musicProfiles[0].mode') == 'fox'
+
+def test_cat_preview_uses_pose_renderer(page):
+    page.locator('.nav[data-tab="music"]').click()
+    page.locator('#music-mode').select_option('cat')
+    assert page.evaluate("""() => {
+        const input={rms:.7,bands:[.6,.6,.4,.4,.4,.5,.5,.5]};
+        const render=GlyphForgeMusicTest.render;
+        render(input,.8,.42);
+        const actual=document.getElementById('music-preview').toDataURL();
+        const canvas=document.createElement('canvas');
+        canvas.width=document.getElementById('music-preview').width;
+        const p=GlyphForgeMusicTest.readForm();
+        GlyphMusicAdapter.draw(canvas,GlyphCharacters.render('cat',input.bands,input.rms,.8,.42,p.sensitivity,p.brightness));
+        return actual===canvas.toDataURL();
+    }""")
